@@ -1,0 +1,1870 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image Converter</title>
+  <meta name="description" content="브라우저 안에서만 처리되는 이미지 변환기입니다. PNG, JPG, WebP 등 브라우저가 지원하는 출력 포맷으로 변환할 수 있습니다.">
+  <meta property="og:title" content="Image Converter">
+  <meta property="og:description" content="파일 또는 폴더를 선택해 브라우저에서 바로 이미지 포맷을 변환하세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="og-image.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --ink: #18202f;
+      --muted: #687387;
+      --line: #d8deea;
+      --accent: #1c7c68;
+      --accent-dark: #146555;
+      --warn: #9b5c00;
+      --danger: #b23333;
+      --soft: #eef6f4;
+      --shadow: 0 18px 48px rgba(24, 32, 47, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(28, 124, 104, 0.07), transparent 380px),
+        var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 56px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 930px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .subtitle span {
+      display: block;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      position: sticky;
+      top: 18px;
+      padding: 18px;
+    }
+
+    .section {
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .section:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--accent-dark);
+    }
+
+    .section-title-text {
+      color: var(--accent-dark);
+    }
+
+    .section-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--accent-dark);
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    .section-toggle:hover {
+      background: var(--soft);
+    }
+
+    .section.collapsed {
+      padding-bottom: 10px;
+    }
+
+    .section.collapsed .section-title {
+      margin-bottom: 0;
+    }
+
+    .section.collapsed .section-body {
+      display: none;
+    }
+
+    .dropzone {
+      display: grid;
+      gap: 12px;
+      place-items: center;
+      min-height: 188px;
+      padding: 20px;
+      border: 2px dashed #a8b5c8;
+      border-radius: 8px;
+      background: #f9fbfe;
+      text-align: center;
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--soft);
+    }
+
+    .dropzone strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 17px;
+    }
+
+    .dropzone span {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .file-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn.secondary {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .btn.secondary:hover {
+      background: #f2f5fa;
+    }
+
+    .btn.danger {
+      border: 1px solid #f0caca;
+      background: #fff8f8;
+      color: var(--danger);
+    }
+
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+      color: #526077;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"],
+    input[type="color"] {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      padding: 0 11px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    input[type="color"] {
+      padding: 4px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 84px;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      color: #354052;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .check-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset {
+      min-height: 38px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: #293345;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .preset:hover {
+      background: #f2f5fa;
+    }
+
+    .preset-actions {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .icon-btn {
+      position: relative;
+      min-height: 40px;
+      padding: 0;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .icon-btn::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      z-index: 30;
+      width: max-content;
+      max-width: 190px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: #18202f;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 750;
+      line-height: 1.35;
+      text-align: center;
+      white-space: normal;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+
+    .icon-btn:hover::after,
+    .icon-btn:focus-visible::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .support {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: #465267;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .chip.off {
+      background: #f5f5f5;
+      color: #9199a8;
+      text-decoration: line-through;
+    }
+
+    .workspace {
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      min-height: 70px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .status {
+      min-height: 22px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .items {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+    }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      min-height: 390px;
+      padding: 36px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #303a4d;
+      font-size: 20px;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .thumb {
+      width: 74px;
+      height: 58px;
+      border: 1px solid #e3e8f1;
+      border-radius: 6px;
+      background:
+        linear-gradient(45deg, #f0f2f6 25%, transparent 25%),
+        linear-gradient(-45deg, #f0f2f6 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f0f2f6 75%),
+        linear-gradient(-45deg, transparent 75%, #f0f2f6 75%),
+        #fff;
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      object-fit: contain;
+    }
+
+    .meta {
+      min-width: 0;
+    }
+
+    .name {
+      overflow: hidden;
+      margin-bottom: 5px;
+      font-weight: 850;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge {
+      color: var(--accent-dark);
+    }
+
+    .badge.error {
+      color: var(--danger);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .metric {
+      color: var(--accent-dark);
+    }
+
+    .preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background: rgba(24, 32, 47, 0.72);
+    }
+
+    .preview-card {
+      display: grid;
+      gap: 14px;
+      width: min(980px, 100%);
+      max-height: min(760px, calc(100vh - 44px));
+      overflow: auto;
+      padding: 16px;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .preview-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .preview-title {
+      overflow: hidden;
+      font-weight: 850;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .preview-pane {
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .preview-pane span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .preview-pane img {
+      width: 100%;
+      max-height: 560px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      object-fit: contain;
+      background:
+        linear-gradient(45deg, #f0f2f6 25%, transparent 25%),
+        linear-gradient(-45deg, #f0f2f6 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f0f2f6 75%),
+        linear-gradient(-45deg, transparent 75%, #f0f2f6 75%),
+        #fff;
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    }
+
+    .progress {
+      height: 9px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e9edf5;
+    }
+
+    .progress > span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 120ms linear;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 860px) {
+      header,
+      .layout,
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        position: static;
+      }
+
+      .item {
+        grid-template-columns: 64px minmax(0, 1fr);
+      }
+
+      .thumb {
+        width: 64px;
+        height: 54px;
+      }
+
+      .item-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+      }
+
+      .preview-grid,
+      .two-col,
+      .presets {
+        grid-template-columns: 1fr;
+      }
+
+      .preset-actions {
+        grid-template-columns: repeat(5, minmax(40px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Image Converter</h1>
+        <p class="subtitle">
+          <span>파일 또는 폴더를 선택해 브라우저가 지원하는 이미지 포맷으로 변환하세요.</span>
+          <span>이미지는 서버로 업로드되지 않고 현재 브라우저 안에서만 처리됩니다.</span>
+          <span>애니메이션 GIF는 첫 프레임 기준으로 변환됩니다.</span>
+        </p>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="panel controls" aria-label="변환 설정">
+        <section class="section">
+          <div class="section-title">이미지 선택</div>
+          <div id="dropzone" class="dropzone">
+            <div>
+              <strong>여기로 이미지를 끌어오세요</strong>
+              <span>또는 파일/폴더 선택 버튼을 사용하세요.</span>
+            </div>
+            <div class="file-actions">
+              <button id="pickFiles" class="btn" type="button">파일 선택</button>
+              <button id="pickFolder" class="btn secondary" type="button">폴더 선택</button>
+            </div>
+          </div>
+          <input id="fileInput" class="hidden" type="file" accept="image/*,.svg,.svgz,.avif,.bmp,.gif,.webp,.png,.jpg,.jpeg" multiple>
+          <input id="folderInput" class="hidden" type="file" accept="image/*,.svg,.svgz,.avif,.bmp,.gif,.webp,.png,.jpg,.jpeg" webkitdirectory multiple>
+        </section>
+
+        <section class="section">
+          <div class="section-title">출력 설정</div>
+          <div class="grid">
+            <label>
+              일괄 프리셋
+              <select id="presetSelect">
+                <option value="custom">사용자 설정</option>
+                <option value="web">웹 최적화: WebP 85, 긴 변 1920px</option>
+                <option value="quality">고화질: JPG 95, 원본 크기</option>
+                <option value="small">작은 용량: WebP 70, 긴 변 1280px</option>
+                <option value="transparent">투명 유지: PNG, 원본 크기</option>
+              </select>
+            </label>
+            <label>
+              내 프리셋
+              <select id="userPresetSelect">
+                <option value="">저장된 프리셋 없음</option>
+              </select>
+            </label>
+            <div class="preset-actions">
+              <button id="savePresetBtn" class="btn secondary icon-btn" type="button" aria-label="현재 설정 저장" data-tip="현재 설정을 내 프리셋으로 저장">＋</button>
+              <button id="applyPresetBtn" class="btn secondary icon-btn" type="button" aria-label="내 프리셋 적용" data-tip="선택한 내 프리셋 적용" disabled>✓</button>
+              <button id="deletePresetBtn" class="btn danger icon-btn" type="button" aria-label="내 프리셋 삭제" data-tip="선택한 내 프리셋 삭제" disabled>×</button>
+              <button id="exportPresetBtn" class="btn secondary icon-btn" type="button" aria-label="내 프리셋 내보내기" data-tip="내 프리셋을 JSON으로 내보내기" disabled>↓</button>
+              <button id="importPresetBtn" class="btn secondary icon-btn" type="button" aria-label="내 프리셋 가져오기" data-tip="JSON 프리셋 가져오기">↑</button>
+            </div>
+            <input id="presetImportInput" class="hidden" type="file" accept="application/json,.json">
+            <label>
+              출력 포맷
+              <select id="formatSelect">
+                <option value="image/png">PNG</option>
+                <option value="image/jpeg">JPG</option>
+                <option value="image/webp">WebP</option>
+                <option value="image/avif">AVIF</option>
+              </select>
+            </label>
+            <div class="row">
+              <label>
+                품질
+                <input id="qualityRange" type="range" min="10" max="100" value="90">
+              </label>
+              <label>
+                값
+                <input id="qualityNumber" type="number" min="10" max="100" value="90">
+              </label>
+            </div>
+            <label>
+              JPG 배경색
+              <input id="backgroundColor" type="color" value="#ffffff">
+            </label>
+            <p class="hint">투명 이미지가 JPG로 변환될 때 지정한 배경색이 깔립니다. PNG/WebP/AVIF는 투명도를 유지할 수 있습니다.</p>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-title">크기 조정</div>
+          <div class="grid">
+            <label>
+              리사이즈 방식
+              <select id="resizeMode">
+                <option value="none">원본 크기 유지</option>
+                <option value="max">긴 변 최대값</option>
+                <option value="width">가로 기준</option>
+                <option value="height">세로 기준</option>
+                <option value="exact">정확한 크기</option>
+              </select>
+            </label>
+            <div class="two-col">
+              <label>
+                가로/긴 변
+                <input id="resizeWidth" type="number" min="1" max="12000" value="1920">
+              </label>
+              <label>
+                세로
+                <input id="resizeHeight" type="number" min="1" max="12000" value="1080">
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="preventUpscale" type="checkbox" checked>
+              작은 이미지는 확대하지 않기
+            </label>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-title">용량 목표</div>
+          <div class="grid">
+            <label class="check-row">
+              <input id="targetEnabled" type="checkbox">
+              목표 용량에 맞춰 품질 자동 조정
+            </label>
+            <div class="row">
+              <label>
+                목표 KB
+                <input id="targetKb" type="number" min="20" max="20000" value="500">
+              </label>
+              <label>
+                최소 품질
+                <input id="minQuality" type="number" min="10" max="95" value="45">
+              </label>
+            </div>
+            <p class="hint">JPG/WebP/AVIF에서만 동작합니다. 목표보다 작아질 때까지 품질을 낮추며, PNG는 무손실 특성상 자동 용량 목표가 적용되지 않습니다.</p>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-title">회전과 파일명</div>
+          <div class="grid">
+            <div class="two-col">
+              <label>
+                회전
+                <select id="rotationSelect">
+                  <option value="0">회전 없음</option>
+                  <option value="90">오른쪽 90도</option>
+                  <option value="180">180도</option>
+                  <option value="270">왼쪽 90도</option>
+                </select>
+              </label>
+              <label>
+                폴더 구조
+                <select id="folderMode">
+                  <option value="keep">유지</option>
+                  <option value="flat">무시</option>
+                </select>
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="flipHorizontal" type="checkbox">
+              좌우 반전
+            </label>
+            <label class="check-row">
+              <input id="flipVertical" type="checkbox">
+              상하 반전
+            </label>
+            <div class="two-col">
+              <label>
+                접두사
+                <input id="namePrefix" type="text" placeholder="예: web-">
+              </label>
+              <label>
+                접미사
+                <input id="nameSuffix" type="text" placeholder="예: -converted">
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-title">메타데이터</div>
+          <p class="hint">브라우저 Canvas로 다시 저장하는 과정에서 EXIF, 위치 정보, 카메라 정보 같은 메타데이터는 대부분 제거됩니다. 개인정보 보호에는 유리하지만 원본 촬영 정보 보존이 필요하면 원본 파일을 따로 보관하세요.</p>
+        </section>
+
+        <section class="section">
+          <div class="section-title">출력 지원 감지</div>
+          <div id="supportList" class="support" aria-live="polite"></div>
+        </section>
+
+        <section class="section">
+          <div class="grid">
+            <button id="convertBtn" class="btn" type="button" disabled>변환 시작</button>
+            <button id="downloadZipBtn" class="btn secondary" type="button" disabled>ZIP 다운로드</button>
+            <button id="clearBtn" class="btn danger" type="button" disabled>목록 비우기</button>
+            <div class="progress" aria-label="변환 진행률"><span id="progressBar"></span></div>
+            <div id="status" class="status">이미지를 선택하세요.</div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="panel workspace" aria-label="선택한 이미지 목록">
+        <div class="toolbar">
+          <div class="stats">
+            <span id="fileCount">0개 파일</span>
+            <span id="convertedCount">0개 변환됨</span>
+            <span id="totalSize">0 B</span>
+          </div>
+          <button id="downloadAllBtn" class="btn secondary" type="button" disabled>개별 다운로드</button>
+        </div>
+        <div id="items" class="items">
+          <div class="empty">
+            <div>
+              <strong>선택한 이미지가 없습니다</strong>
+              <span>PNG, JPG, WebP, GIF, BMP, SVG, AVIF 등 브라우저가 읽을 수 있는 이미지를 추가하세요.</span>
+              <span>출력 포맷은 현재 브라우저의 저장 지원 여부에 따라 달라집니다.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      files: [],
+      supportedOutputs: new Map(),
+      userPresets: [],
+      busy: false
+    };
+
+    const presetStorageKey = "imageConverter.userPresets.v1";
+    const sectionStorageKey = "imageConverter.collapsedSections.v1";
+
+    const supportedInputs = new Set([
+      "png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "svgz", "avif"
+    ]);
+
+    const extByMime = new Map([
+      ["image/png", "png"],
+      ["image/jpeg", "jpg"],
+      ["image/webp", "webp"],
+      ["image/avif", "avif"]
+    ]);
+
+    const fileInput = document.querySelector("#fileInput");
+    const folderInput = document.querySelector("#folderInput");
+    const pickFiles = document.querySelector("#pickFiles");
+    const pickFolder = document.querySelector("#pickFolder");
+    const dropzone = document.querySelector("#dropzone");
+    const presetSelect = document.querySelector("#presetSelect");
+    const userPresetSelect = document.querySelector("#userPresetSelect");
+    const savePresetBtn = document.querySelector("#savePresetBtn");
+    const applyPresetBtn = document.querySelector("#applyPresetBtn");
+    const deletePresetBtn = document.querySelector("#deletePresetBtn");
+    const exportPresetBtn = document.querySelector("#exportPresetBtn");
+    const importPresetBtn = document.querySelector("#importPresetBtn");
+    const presetImportInput = document.querySelector("#presetImportInput");
+    const formatSelect = document.querySelector("#formatSelect");
+    const qualityRange = document.querySelector("#qualityRange");
+    const qualityNumber = document.querySelector("#qualityNumber");
+    const backgroundColor = document.querySelector("#backgroundColor");
+    const resizeMode = document.querySelector("#resizeMode");
+    const resizeWidth = document.querySelector("#resizeWidth");
+    const resizeHeight = document.querySelector("#resizeHeight");
+    const preventUpscale = document.querySelector("#preventUpscale");
+    const targetEnabled = document.querySelector("#targetEnabled");
+    const targetKb = document.querySelector("#targetKb");
+    const minQuality = document.querySelector("#minQuality");
+    const rotationSelect = document.querySelector("#rotationSelect");
+    const folderMode = document.querySelector("#folderMode");
+    const flipHorizontal = document.querySelector("#flipHorizontal");
+    const flipVertical = document.querySelector("#flipVertical");
+    const namePrefix = document.querySelector("#namePrefix");
+    const nameSuffix = document.querySelector("#nameSuffix");
+    const convertBtn = document.querySelector("#convertBtn");
+    const clearBtn = document.querySelector("#clearBtn");
+    const downloadAllBtn = document.querySelector("#downloadAllBtn");
+    const downloadZipBtn = document.querySelector("#downloadZipBtn");
+    const progressBar = document.querySelector("#progressBar");
+    const statusEl = document.querySelector("#status");
+    const itemsEl = document.querySelector("#items");
+    const fileCountEl = document.querySelector("#fileCount");
+    const convertedCountEl = document.querySelector("#convertedCount");
+    const totalSizeEl = document.querySelector("#totalSize");
+    const supportList = document.querySelector("#supportList");
+
+    init();
+
+    function init() {
+      setupCollapsibleSections();
+      detectOutputSupport();
+      loadUserPresets();
+      bindEvents();
+      render();
+    }
+
+    function setupCollapsibleSections() {
+      const saved = readCollapsedSections();
+      document.querySelectorAll(".controls .section").forEach((section, index) => {
+        const title = section.querySelector(".section-title");
+        if (!title) return;
+
+        const titleText = title.textContent.trim() || `section-${index}`;
+        const sectionId = titleText.replace(/\s+/g, "-");
+        const body = document.createElement("div");
+        body.className = "section-body";
+        while (title.nextSibling) {
+          body.appendChild(title.nextSibling);
+        }
+        section.appendChild(body);
+
+        title.innerHTML = `<span class="section-title-text">${escapeHtml(titleText)}</span>`;
+        const toggle = document.createElement("button");
+        toggle.className = "section-toggle";
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", `${titleText} 접기 또는 펼치기`);
+        toggle.setAttribute("aria-expanded", "true");
+        title.appendChild(toggle);
+
+        const defaultCollapsed = index > 1 && !body.querySelector("#convertBtn");
+        const collapsed = Object.prototype.hasOwnProperty.call(saved, sectionId) ? saved[sectionId] : defaultCollapsed;
+        setSectionCollapsed(section, toggle, collapsed);
+        toggle.addEventListener("click", () => {
+          const nextCollapsed = !section.classList.contains("collapsed");
+          setSectionCollapsed(section, toggle, nextCollapsed);
+          const current = readCollapsedSections();
+          current[sectionId] = nextCollapsed;
+          localStorage.setItem(sectionStorageKey, JSON.stringify(current));
+        });
+      });
+    }
+
+    function setSectionCollapsed(section, toggle, collapsed) {
+      section.classList.toggle("collapsed", collapsed);
+      toggle.textContent = collapsed ? "+" : "−";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+    }
+
+    function readCollapsedSections() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(sectionStorageKey) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function bindEvents() {
+      pickFiles.addEventListener("click", () => fileInput.click());
+      pickFolder.addEventListener("click", () => folderInput.click());
+      fileInput.addEventListener("change", () => addFiles(fileInput.files));
+      folderInput.addEventListener("change", () => addFiles(folderInput.files));
+
+      qualityRange.addEventListener("input", () => {
+        qualityNumber.value = qualityRange.value;
+      });
+
+      qualityNumber.addEventListener("input", () => {
+        const next = clamp(Number(qualityNumber.value || 90), 10, 100);
+        qualityNumber.value = next;
+        qualityRange.value = next;
+      });
+
+      presetSelect.addEventListener("change", applyPreset);
+      userPresetSelect.addEventListener("change", renderPresetActions);
+      savePresetBtn.addEventListener("click", saveCurrentPreset);
+      applyPresetBtn.addEventListener("click", applyUserPreset);
+      deletePresetBtn.addEventListener("click", deleteUserPreset);
+      exportPresetBtn.addEventListener("click", exportUserPresets);
+      importPresetBtn.addEventListener("click", () => presetImportInput.click());
+      presetImportInput.addEventListener("change", importUserPresets);
+      formatSelect.addEventListener("change", () => {
+        presetSelect.value = "custom";
+        updateQualityAvailability();
+      });
+      [resizeMode, resizeWidth, resizeHeight, preventUpscale, targetEnabled, targetKb, minQuality, rotationSelect, folderMode, flipHorizontal, flipVertical, namePrefix, nameSuffix].forEach((control) => {
+        control.addEventListener("input", () => {
+          presetSelect.value = "custom";
+          updateResizeAvailability();
+          updateTargetAvailability();
+        });
+      });
+      convertBtn.addEventListener("click", convertAll);
+      clearBtn.addEventListener("click", clearFiles);
+      downloadAllBtn.addEventListener("click", downloadConvertedFiles);
+      downloadZipBtn.addEventListener("click", downloadZip);
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (event) => {
+        addFiles(event.dataTransfer.files);
+      });
+    }
+
+    function detectOutputSupport() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const formats = ["image/png", "image/jpeg", "image/webp", "image/avif"];
+
+      formats.forEach((mime) => {
+        const supported = canvas.toDataURL(mime).startsWith(`data:${mime}`);
+        state.supportedOutputs.set(mime, supported);
+      });
+
+      Array.from(formatSelect.options).forEach((option) => {
+        const supported = state.supportedOutputs.get(option.value);
+        option.disabled = !supported;
+        if (!supported) {
+          option.textContent += " (미지원)";
+        }
+      });
+
+      if (!state.supportedOutputs.get(formatSelect.value)) {
+        formatSelect.value = "image/png";
+      }
+
+      supportList.innerHTML = "";
+      for (const [mime, supported] of state.supportedOutputs.entries()) {
+        const chip = document.createElement("span");
+        chip.className = supported ? "chip" : "chip off";
+        chip.textContent = extByMime.get(mime).toUpperCase();
+        chip.title = supported
+          ? `현재 브라우저에서 ${extByMime.get(mime).toUpperCase()} 출력이 지원됩니다.`
+          : `현재 브라우저에서는 ${extByMime.get(mime).toUpperCase()} 출력이 지원되지 않습니다.`;
+        supportList.appendChild(chip);
+      }
+
+      updateQualityAvailability();
+      updateResizeAvailability();
+      updateTargetAvailability();
+    }
+
+    function updateQualityAvailability() {
+      const lossy = ["image/jpeg", "image/webp", "image/avif"].includes(formatSelect.value);
+      qualityRange.disabled = !lossy;
+      qualityNumber.disabled = !lossy;
+      backgroundColor.disabled = formatSelect.value !== "image/jpeg";
+      targetEnabled.disabled = !lossy;
+      updateTargetAvailability();
+    }
+
+    function updateResizeAvailability() {
+      const mode = resizeMode.value;
+      resizeWidth.disabled = mode === "none" || mode === "height";
+      resizeHeight.disabled = mode === "none" || mode === "max" || mode === "width";
+      preventUpscale.disabled = mode === "none";
+    }
+
+    function updateTargetAvailability() {
+      const lossy = ["image/jpeg", "image/webp", "image/avif"].includes(formatSelect.value);
+      const enabled = lossy && targetEnabled.checked;
+      targetKb.disabled = !enabled;
+      minQuality.disabled = !enabled;
+    }
+
+    function applyPreset() {
+      const preset = presetSelect.value;
+      if (preset === "web") {
+        setOutput("image/webp");
+        setQuality(85);
+        resizeMode.value = "max";
+        resizeWidth.value = 1920;
+        targetEnabled.checked = false;
+      } else if (preset === "quality") {
+        setOutput("image/jpeg");
+        setQuality(95);
+        resizeMode.value = "none";
+        targetEnabled.checked = false;
+      } else if (preset === "small") {
+        setOutput("image/webp");
+        setQuality(70);
+        resizeMode.value = "max";
+        resizeWidth.value = 1280;
+        targetEnabled.checked = true;
+        targetKb.value = 500;
+        minQuality.value = 45;
+      } else if (preset === "transparent") {
+        setOutput("image/png");
+        resizeMode.value = "none";
+        targetEnabled.checked = false;
+      }
+      updateQualityAvailability();
+      updateResizeAvailability();
+      updateTargetAvailability();
+    }
+
+    function setOutput(mime) {
+      formatSelect.value = state.supportedOutputs.get(mime) ? mime : "image/png";
+    }
+
+    function setQuality(value) {
+      qualityRange.value = value;
+      qualityNumber.value = value;
+    }
+
+    function loadUserPresets() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(presetStorageKey) || "[]");
+        state.userPresets = Array.isArray(saved) ? saved.filter(isValidUserPreset) : [];
+      } catch (error) {
+        state.userPresets = [];
+      }
+      renderUserPresets();
+    }
+
+    function saveUserPresets() {
+      localStorage.setItem(presetStorageKey, JSON.stringify(state.userPresets));
+      renderUserPresets();
+    }
+
+    function renderUserPresets() {
+      userPresetSelect.innerHTML = "";
+      if (!state.userPresets.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "저장된 프리셋 없음";
+        userPresetSelect.appendChild(option);
+        renderPresetActions();
+        return;
+      }
+
+      state.userPresets.forEach((preset) => {
+        const option = document.createElement("option");
+        option.value = preset.id;
+        option.textContent = preset.name;
+        userPresetSelect.appendChild(option);
+      });
+      renderPresetActions();
+    }
+
+    function renderPresetActions() {
+      const hasSelection = Boolean(getSelectedUserPreset());
+      applyPresetBtn.disabled = !hasSelection;
+      deletePresetBtn.disabled = !hasSelection;
+      exportPresetBtn.disabled = state.userPresets.length === 0;
+    }
+
+    function saveCurrentPreset() {
+      const name = prompt("프리셋 이름을 입력하세요.", "내 이미지 설정");
+      const cleanName = String(name || "").trim();
+      if (!cleanName) {
+        setStatus("프리셋 저장을 취소했습니다.");
+        return;
+      }
+
+      const preset = {
+        id: createId(),
+        name: cleanName,
+        createdAt: new Date().toISOString(),
+        settings: captureSettings()
+      };
+
+      state.userPresets = state.userPresets.filter((item) => item.name !== cleanName);
+      state.userPresets.push(preset);
+      saveUserPresets();
+      userPresetSelect.value = preset.id;
+      renderPresetActions();
+      setStatus(`내 프리셋 "${cleanName}"을 저장했습니다.`);
+    }
+
+    function applyUserPreset() {
+      const preset = getSelectedUserPreset();
+      if (!preset) return;
+      applySettings(preset.settings);
+      presetSelect.value = "custom";
+      setStatus(`내 프리셋 "${preset.name}"을 적용했습니다.`);
+    }
+
+    function deleteUserPreset() {
+      const preset = getSelectedUserPreset();
+      if (!preset) return;
+      if (!confirm(`"${preset.name}" 프리셋을 삭제할까요?`)) return;
+      state.userPresets = state.userPresets.filter((item) => item.id !== preset.id);
+      saveUserPresets();
+      setStatus(`내 프리셋 "${preset.name}"을 삭제했습니다.`);
+    }
+
+    function exportUserPresets() {
+      if (!state.userPresets.length) return;
+      const payload = {
+        app: "image-converter",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        presets: state.userPresets
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `image-converter-presets-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("내 프리셋 JSON 내보내기를 시작했습니다.");
+    }
+
+    function importUserPresets() {
+      const file = presetImportInput.files && presetImportInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || "{}"));
+          const incoming = Array.isArray(data) ? data : data.presets;
+          if (!Array.isArray(incoming)) {
+            throw new Error("프리셋 배열을 찾을 수 없습니다.");
+          }
+          const valid = incoming.filter(isValidUserPreset).map((preset) => ({
+            ...preset,
+            id: preset.id || createId()
+          }));
+          const byName = new Map(state.userPresets.map((preset) => [preset.name, preset]));
+          valid.forEach((preset) => byName.set(preset.name, preset));
+          state.userPresets = Array.from(byName.values());
+          saveUserPresets();
+          setStatus(`${valid.length}개 내 프리셋을 가져왔습니다.`);
+        } catch (error) {
+          setStatus(`프리셋 가져오기 실패: ${error.message}`);
+        } finally {
+          presetImportInput.value = "";
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function getSelectedUserPreset() {
+      return state.userPresets.find((preset) => preset.id === userPresetSelect.value);
+    }
+
+    function captureSettings() {
+      return {
+        format: formatSelect.value,
+        quality: Number(qualityRange.value),
+        backgroundColor: backgroundColor.value,
+        resizeMode: resizeMode.value,
+        resizeWidth: Number(resizeWidth.value),
+        resizeHeight: Number(resizeHeight.value),
+        preventUpscale: preventUpscale.checked,
+        targetEnabled: targetEnabled.checked,
+        targetKb: Number(targetKb.value),
+        minQuality: Number(minQuality.value),
+        rotation: rotationSelect.value,
+        folderMode: folderMode.value,
+        flipHorizontal: flipHorizontal.checked,
+        flipVertical: flipVertical.checked,
+        namePrefix: namePrefix.value,
+        nameSuffix: nameSuffix.value
+      };
+    }
+
+    function applySettings(settings) {
+      if (!settings || typeof settings !== "object") return;
+      setOutput(settings.format || "image/png");
+      setQuality(clamp(Number(settings.quality || 90), 10, 100));
+      backgroundColor.value = settings.backgroundColor || "#ffffff";
+      resizeMode.value = settings.resizeMode || "none";
+      resizeWidth.value = clamp(Number(settings.resizeWidth || 1920), 1, 12000);
+      resizeHeight.value = clamp(Number(settings.resizeHeight || 1080), 1, 12000);
+      preventUpscale.checked = Boolean(settings.preventUpscale);
+      targetEnabled.checked = Boolean(settings.targetEnabled);
+      targetKb.value = clamp(Number(settings.targetKb || 500), 20, 20000);
+      minQuality.value = clamp(Number(settings.minQuality || 45), 10, 95);
+      rotationSelect.value = String(settings.rotation || "0");
+      folderMode.value = settings.folderMode || "keep";
+      flipHorizontal.checked = Boolean(settings.flipHorizontal);
+      flipVertical.checked = Boolean(settings.flipVertical);
+      namePrefix.value = settings.namePrefix || "";
+      nameSuffix.value = settings.nameSuffix || "";
+      updateQualityAvailability();
+      updateResizeAvailability();
+      updateTargetAvailability();
+    }
+
+    function isValidUserPreset(preset) {
+      return preset && typeof preset === "object" && typeof preset.name === "string" && preset.settings && typeof preset.settings === "object";
+    }
+
+    function addFiles(fileList) {
+      const incoming = Array.from(fileList).filter(isSupportedCandidate);
+      const known = new Set(state.files.map((entry) => entry.key));
+      const additions = [];
+
+      incoming.forEach((file) => {
+        const key = `${file.webkitRelativePath || file.name}:${file.size}:${file.lastModified}`;
+        if (!known.has(key)) {
+          known.add(key);
+          additions.push({
+            id: createId(),
+            key,
+            file,
+            sourceUrl: URL.createObjectURL(file),
+            convertedBlob: null,
+            convertedName: "",
+            convertedUrl: "",
+            width: 0,
+            height: 0,
+            originalWidth: 0,
+            originalHeight: 0,
+            savings: 0,
+            status: "ready",
+            message: "대기 중"
+          });
+        }
+      });
+
+      state.files.push(...additions);
+      fileInput.value = "";
+      folderInput.value = "";
+      setStatus(additions.length ? `${additions.length}개 이미지를 추가했습니다.` : "추가할 수 있는 새 이미지가 없습니다.");
+      render();
+    }
+
+    function isSupportedCandidate(file) {
+      const extension = getExtension(file.name);
+      return file.type.startsWith("image/") || supportedInputs.has(extension);
+    }
+
+    async function convertAll() {
+      if (state.busy || !state.files.length) return;
+
+      state.busy = true;
+      progressBar.style.width = "0%";
+      setStatus("변환을 시작합니다.");
+      renderActions();
+
+      const outputMime = formatSelect.value;
+      const quality = clamp(Number(qualityRange.value), 10, 100) / 100;
+      const options = getConversionOptions(outputMime, quality);
+
+      const usedNames = new Set();
+
+      for (let index = 0; index < state.files.length; index += 1) {
+        const entry = state.files[index];
+        entry.status = "working";
+        entry.message = "변환 중";
+        render();
+
+        try {
+          const result = await convertImage(entry.file, outputMime, options);
+          if (entry.convertedUrl) URL.revokeObjectURL(entry.convertedUrl);
+          entry.convertedBlob = result.blob;
+          entry.convertedName = buildOutputName(entry.file, outputMime, usedNames);
+          entry.convertedUrl = URL.createObjectURL(result.blob);
+          entry.width = result.width;
+          entry.height = result.height;
+          entry.originalWidth = result.originalWidth;
+          entry.originalHeight = result.originalHeight;
+          entry.savings = Math.round((1 - (result.blob.size / entry.file.size)) * 100);
+          entry.status = "done";
+          entry.message = `${formatBytes(result.blob.size)} 생성`;
+        } catch (error) {
+          entry.status = "error";
+          entry.message = error.message || "변환 실패";
+        }
+
+        progressBar.style.width = `${Math.round(((index + 1) / state.files.length) * 100)}%`;
+      }
+
+      state.busy = false;
+      setStatus("변환이 완료되었습니다.");
+      render();
+    }
+
+    function getConversionOptions(outputMime, quality) {
+      const lossy = ["image/jpeg", "image/webp", "image/avif"].includes(outputMime);
+      return {
+        outputMime,
+        quality,
+        resizeMode: resizeMode.value,
+        resizeWidth: clamp(Number(resizeWidth.value || 0), 1, 12000),
+        resizeHeight: clamp(Number(resizeHeight.value || 0), 1, 12000),
+        preventUpscale: preventUpscale.checked,
+        targetBytes: lossy && targetEnabled.checked ? clamp(Number(targetKb.value || 0), 20, 20000) * 1024 : 0,
+        minQuality: clamp(Number(minQuality.value || 45), 10, 95) / 100,
+        rotation: Number(rotationSelect.value || 0),
+        flipHorizontal: flipHorizontal.checked,
+        flipVertical: flipVertical.checked,
+        backgroundColor: backgroundColor.value
+      };
+    }
+
+    function convertImage(file, outputMime, options) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        const url = URL.createObjectURL(file);
+
+        image.onload = () => {
+          try {
+            const originalWidth = image.naturalWidth || image.width;
+            const originalHeight = image.naturalHeight || image.height;
+            if (!originalWidth || !originalHeight) {
+              throw new Error("이미지 크기를 읽을 수 없습니다.");
+            }
+
+            const targetSize = getTargetSize(originalWidth, originalHeight, options);
+            const rotated = options.rotation === 90 || options.rotation === 270;
+            const width = rotated ? targetSize.height : targetSize.width;
+            const height = rotated ? targetSize.width : targetSize.height;
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+
+            if (outputMime === "image/jpeg") {
+              ctx.fillStyle = options.backgroundColor;
+              ctx.fillRect(0, 0, width, height);
+            }
+
+            drawTransformedImage(ctx, image, targetSize.width, targetSize.height, width, height, options);
+            encodeCanvas(canvas, outputMime, options).then((blob) => {
+              URL.revokeObjectURL(url);
+              resolve({ blob, width, height, originalWidth, originalHeight });
+            }).catch((error) => {
+              URL.revokeObjectURL(url);
+              reject(error);
+            });
+          } catch (error) {
+            URL.revokeObjectURL(url);
+            reject(error);
+          }
+        };
+
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("브라우저가 이 이미지를 읽지 못했습니다."));
+        };
+
+        image.src = url;
+      });
+    }
+
+    function getTargetSize(width, height, options) {
+      let nextWidth = width;
+      let nextHeight = height;
+      const ratio = width / height;
+
+      if (options.resizeMode === "max") {
+        const maxSide = options.resizeWidth;
+        if (width >= height) {
+          nextWidth = maxSide;
+          nextHeight = Math.round(maxSide / ratio);
+        } else {
+          nextHeight = maxSide;
+          nextWidth = Math.round(maxSide * ratio);
+        }
+      } else if (options.resizeMode === "width") {
+        nextWidth = options.resizeWidth;
+        nextHeight = Math.round(options.resizeWidth / ratio);
+      } else if (options.resizeMode === "height") {
+        nextHeight = options.resizeHeight;
+        nextWidth = Math.round(options.resizeHeight * ratio);
+      } else if (options.resizeMode === "exact") {
+        nextWidth = options.resizeWidth;
+        nextHeight = options.resizeHeight;
+      }
+
+      if (options.preventUpscale && (nextWidth > width || nextHeight > height)) {
+        nextWidth = width;
+        nextHeight = height;
+      }
+
+      return {
+        width: clamp(Math.round(nextWidth), 1, 12000),
+        height: clamp(Math.round(nextHeight), 1, 12000)
+      };
+    }
+
+    function drawTransformedImage(ctx, image, drawWidth, drawHeight, canvasWidth, canvasHeight, options) {
+      ctx.save();
+      ctx.translate(canvasWidth / 2, canvasHeight / 2);
+      ctx.rotate((options.rotation * Math.PI) / 180);
+      ctx.scale(options.flipHorizontal ? -1 : 1, options.flipVertical ? -1 : 1);
+      ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      ctx.restore();
+    }
+
+    async function encodeCanvas(canvas, outputMime, options) {
+      const lossy = ["image/jpeg", "image/webp", "image/avif"].includes(outputMime);
+      if (!options.targetBytes || !lossy) {
+        return canvasToBlob(canvas, outputMime, options.quality);
+      }
+
+      let bestBlob = await canvasToBlob(canvas, outputMime, options.quality);
+      let low = options.minQuality;
+      let high = options.quality;
+
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        if (bestBlob.size <= options.targetBytes || high <= low) break;
+        const nextQuality = Math.max(low, (low + high) / 2);
+        const nextBlob = await canvasToBlob(canvas, outputMime, nextQuality);
+        bestBlob = nextBlob;
+        high = nextQuality - 0.01;
+      }
+
+      return bestBlob;
+    }
+
+    function canvasToBlob(canvas, outputMime, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error("이 브라우저에서 해당 출력 포맷을 만들 수 없습니다."));
+            return;
+          }
+          resolve(blob);
+        }, outputMime, quality);
+      });
+    }
+
+    function render() {
+      renderStats();
+      renderItems();
+      renderActions();
+    }
+
+    function renderStats() {
+      const converted = state.files.filter((entry) => entry.convertedBlob).length;
+      const total = state.files.reduce((sum, entry) => sum + entry.file.size, 0);
+      fileCountEl.textContent = `${state.files.length}개 파일`;
+      convertedCountEl.textContent = `${converted}개 변환됨`;
+      totalSizeEl.textContent = formatBytes(total);
+    }
+
+    function renderItems() {
+      if (!state.files.length) {
+        itemsEl.innerHTML = `
+          <div class="empty">
+            <div>
+              <strong>선택한 이미지가 없습니다</strong>
+              <span>PNG, JPG, WebP, GIF, BMP, SVG, AVIF 등 브라우저가 읽을 수 있는 이미지를 추가하세요.</span>
+              <span>출력 포맷은 현재 브라우저의 저장 지원 여부에 따라 달라집니다.</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      itemsEl.innerHTML = "";
+      state.files.forEach((entry) => {
+        const savingsClass = entry.savings >= 0 ? "metric" : "badge warn";
+        const savingsText = entry.convertedBlob ? `${entry.savings >= 0 ? "절감" : "증가"} ${Math.abs(entry.savings)}%` : "변환 전";
+        const sizeText = entry.convertedBlob ? `${formatBytes(entry.file.size)} → ${formatBytes(entry.convertedBlob.size)}` : formatBytes(entry.file.size);
+        const dimensionText = entry.width && entry.height
+          ? `${entry.originalWidth || entry.width}×${entry.originalHeight || entry.height} → ${entry.width}×${entry.height}`
+          : "크기 미확인";
+        const item = document.createElement("article");
+        item.className = "item";
+        item.innerHTML = `
+          <img class="thumb" alt="" src="${entry.sourceUrl}">
+          <div class="meta">
+            <div class="name" title="${escapeHtml(entry.file.webkitRelativePath || entry.file.name)}">${escapeHtml(entry.file.webkitRelativePath || entry.file.name)}</div>
+            <div class="details">
+              <span>${sizeText}</span>
+              <span>${getExtension(entry.file.name).toUpperCase() || "IMAGE"}</span>
+              <span>${dimensionText}</span>
+              <span class="${savingsClass}">${savingsText}</span>
+              <span class="badge ${entry.status === "error" ? "error" : entry.status === "working" ? "warn" : ""}">${escapeHtml(entry.message)}</span>
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn secondary" type="button" data-action="preview" data-id="${entry.id}" ${entry.convertedUrl ? "" : "disabled"}>미리보기</button>
+            <button class="btn secondary" type="button" data-action="download" data-id="${entry.id}" ${entry.convertedUrl ? "" : "disabled"}>다운로드</button>
+          </div>
+        `;
+        item.querySelector("[data-action='preview']").addEventListener("click", () => openPreview(entry));
+        item.querySelector("[data-action='download']").addEventListener("click", () => downloadEntry(entry));
+        itemsEl.appendChild(item);
+      });
+    }
+
+    function renderActions() {
+      const hasFiles = state.files.length > 0;
+      const hasConverted = state.files.some((entry) => entry.convertedBlob);
+      convertBtn.disabled = state.busy || !hasFiles;
+      clearBtn.disabled = state.busy || !hasFiles;
+      downloadAllBtn.disabled = state.busy || !hasConverted;
+      downloadZipBtn.disabled = state.busy || !hasConverted;
+    }
+
+    function downloadConvertedFiles() {
+      state.files.filter((entry) => entry.convertedUrl).forEach(downloadEntry);
+    }
+
+    function openPreview(entry) {
+      if (!entry.convertedUrl) return;
+      const modal = document.createElement("div");
+      modal.className = "preview-modal";
+      modal.innerHTML = `
+        <div class="preview-card" role="dialog" aria-modal="true" aria-label="이미지 미리보기">
+          <div class="preview-head">
+            <div class="preview-title">${escapeHtml(entry.file.webkitRelativePath || entry.file.name)}</div>
+            <button class="btn secondary" type="button" data-close>닫기</button>
+          </div>
+          <div class="preview-grid">
+            <div class="preview-pane">
+              <span>원본 ${formatBytes(entry.file.size)}</span>
+              <img alt="원본 이미지" src="${entry.sourceUrl}">
+            </div>
+            <div class="preview-pane">
+              <span>변환본 ${formatBytes(entry.convertedBlob.size)}</span>
+              <img alt="변환된 이미지" src="${entry.convertedUrl}">
+            </div>
+          </div>
+        </div>
+      `;
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal || event.target.matches("[data-close]")) {
+          modal.remove();
+        }
+      });
+      document.body.appendChild(modal);
+    }
+
+    function downloadEntry(entry) {
+      if (!entry.convertedUrl) return;
+      const link = document.createElement("a");
+      link.href = entry.convertedUrl;
+      link.download = entry.convertedName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    async function downloadZip() {
+      const converted = state.files.filter((entry) => entry.convertedBlob);
+      if (!converted.length) return;
+      setStatus("ZIP 파일을 만드는 중입니다.");
+      const files = await Promise.all(converted.map(async (entry) => ({
+        name: entry.convertedName,
+        bytes: new Uint8Array(await entry.convertedBlob.arrayBuffer())
+      })));
+      const zipBlob = createZip(files);
+      const zipUrl = URL.createObjectURL(zipBlob);
+      const link = document.createElement("a");
+      link.href = zipUrl;
+      link.download = `converted-images-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
+      setStatus("ZIP 다운로드를 시작했습니다.");
+    }
+
+    function createZip(files) {
+      const encoder = new TextEncoder();
+      const chunks = [];
+      const central = [];
+      let offset = 0;
+
+      files.forEach((file) => {
+        const nameBytes = encoder.encode(safeZipName(file.name));
+        const crc = crc32(file.bytes);
+        const local = new Uint8Array(30 + nameBytes.length);
+        const localView = new DataView(local.buffer);
+
+        localView.setUint32(0, 0x04034b50, true);
+        localView.setUint16(4, 20, true);
+        localView.setUint16(6, 0x0800, true);
+        localView.setUint16(8, 0, true);
+        localView.setUint16(10, 0, true);
+        localView.setUint16(12, 0, true);
+        localView.setUint32(14, crc, true);
+        localView.setUint32(18, file.bytes.length, true);
+        localView.setUint32(22, file.bytes.length, true);
+        localView.setUint16(26, nameBytes.length, true);
+        local.set(nameBytes, 30);
+        chunks.push(local, file.bytes);
+
+        const centralRecord = new Uint8Array(46 + nameBytes.length);
+        const centralView = new DataView(centralRecord.buffer);
+        centralView.setUint32(0, 0x02014b50, true);
+        centralView.setUint16(4, 20, true);
+        centralView.setUint16(6, 20, true);
+        centralView.setUint16(8, 0x0800, true);
+        centralView.setUint16(10, 0, true);
+        centralView.setUint16(12, 0, true);
+        centralView.setUint16(14, 0, true);
+        centralView.setUint32(16, crc, true);
+        centralView.setUint32(20, file.bytes.length, true);
+        centralView.setUint32(24, file.bytes.length, true);
+        centralView.setUint16(28, nameBytes.length, true);
+        centralView.setUint32(42, offset, true);
+        centralRecord.set(nameBytes, 46);
+        central.push(centralRecord);
+
+        offset += local.length + file.bytes.length;
+      });
+
+      const centralSize = central.reduce((sum, record) => sum + record.length, 0);
+      const centralOffset = offset;
+      chunks.push(...central);
+
+      const end = new Uint8Array(22);
+      const endView = new DataView(end.buffer);
+      endView.setUint32(0, 0x06054b50, true);
+      endView.setUint16(8, files.length, true);
+      endView.setUint16(10, files.length, true);
+      endView.setUint32(12, centralSize, true);
+      endView.setUint32(16, centralOffset, true);
+      chunks.push(end);
+
+      return new Blob(chunks, { type: "application/zip" });
+    }
+
+    function crc32(bytes) {
+      let crc = -1;
+      for (let index = 0; index < bytes.length; index += 1) {
+        crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[index]) & 0xff];
+      }
+      return (crc ^ -1) >>> 0;
+    }
+
+    const crcTable = (() => {
+      const table = new Uint32Array(256);
+      for (let index = 0; index < 256; index += 1) {
+        let value = index;
+        for (let bit = 0; bit < 8; bit += 1) {
+          value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+        }
+        table[index] = value >>> 0;
+      }
+      return table;
+    })();
+
+    function clearFiles() {
+      state.files.forEach((entry) => {
+        URL.revokeObjectURL(entry.sourceUrl);
+        if (entry.convertedUrl) URL.revokeObjectURL(entry.convertedUrl);
+      });
+      state.files = [];
+      progressBar.style.width = "0%";
+      setStatus("목록을 비웠습니다.");
+      render();
+    }
+
+    function buildOutputName(file, mime, usedNames) {
+      const extension = extByMime.get(mime) || "png";
+      const originalPath = file.webkitRelativePath || file.name;
+      const normalizedPath = originalPath.replace(/\\/g, "/");
+      const parts = normalizedPath.split("/").filter(Boolean);
+      const fileName = parts.pop() || "image";
+      const baseName = fileName.replace(/\.[^.]+$/, "") || "image";
+      const folder = folderMode.value === "keep" ? parts.map(safePathPart).join("/") : "";
+      const decoratedBase = `${safeNameFragment(namePrefix.value)}${safePathPart(baseName)}${safeNameFragment(nameSuffix.value)}`;
+      const basePath = folder ? `${folder}/${decoratedBase}` : decoratedBase;
+      let outputName = `${basePath}.${extension}`;
+      let count = 2;
+
+      while (usedNames.has(outputName.toLowerCase())) {
+        outputName = `${basePath}-${count}.${extension}`;
+        count += 1;
+      }
+
+      usedNames.add(outputName.toLowerCase());
+      return outputName;
+    }
+
+    function safeZipName(name) {
+      return name.replace(/^\.+\//, "").replace(/[\\:*?"<>|]/g, "_");
+    }
+
+    function safePathPart(name) {
+      return String(name || "image").replace(/[\\/:*?"<>|]/g, "_").trim() || "image";
+    }
+
+    function safeNameFragment(name) {
+      return String(name || "").replace(/[\\/:*?"<>|]/g, "_").trim();
+    }
+
+    function createId() {
+      if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+        return globalThis.crypto.randomUUID();
+      }
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function getExtension(name) {
+      const match = name.toLowerCase().match(/\.([a-z0-9]+)$/);
+      return match ? match[1] : "";
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      const value = bytes / Math.pow(1024, exponent);
+      return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
